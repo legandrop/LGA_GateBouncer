@@ -1,0 +1,31 @@
+{
+  "label": "LGA GateBouncer",
+  "branch": "main",
+  "changelog": "docs/ChangeLog.md",
+  "source": {
+    "cmake_project": "LGA_GateBouncer"
+  },
+  "whats_new": "docs/WhatsNew.md",
+  "commit_message": "Version: bump a v{version}",
+  "rebuild": {
+    "win32": [
+      [
+        "compilar.bat",
+        "--no-run"
+      ]
+    ]
+  },
+  "final": {
+    "win32": {
+      "command": [
+        "instalador.bat",
+        "--no-run"
+      ],
+      "question": "Armar el instalador v{version} (instalador.bat --no-run)",
+      "after_ok": [
+        "Revisar el instalador y despues publicar con:",
+        "  powershell -NoProfile -ExecutionPolicy Bypass -File publicar.ps1"
+      ]
+    }
+  }
+}

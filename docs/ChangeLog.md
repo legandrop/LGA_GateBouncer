@@ -1,5 +1,9 @@
 # ChangeLog de LGA GateBouncer
 
+v1.03:
+- Bump: pasa a la pieza canonica de `LGA_Base_QT_C_Py`, la misma de las otras apps con publicacion manual. `tools/bump_version.ps1` y la logica propia de los wrappers se reemplazan por `tools/bump_version.py` y dos wrappers identicos a los de la Base; lo propio de esta app queda en `tools/bump_version.json`. Corre con el Python embebido de `../LGA_FileManagerS3` (la app no depende de Python). `--check` tambien exige la seccion de la version en el WhatsNew, y los flags y preguntas son los mismos en todas las apps. `publicar.ps1` usa `bump_version.bat --check`.
+- [ Bump - Pasa al bump canonico de la Base ]
+
 v1.02:
 - Una app en modo por destino (reglas por servidor atadas a su firma, como `python.exe`) pedía permiso por cada
   servidor nuevo aunque estuviera dentro de una carpeta de confianza: la carpeta se consultaba sólo si la app no tenía
