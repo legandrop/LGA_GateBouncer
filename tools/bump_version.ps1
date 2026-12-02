@@ -7,7 +7,9 @@
       - CMakeLists.txt (project(LGA_GateBouncer VERSION x.yy)): la ultima version PUBLICADA.
       - El primer "vX.YY:" de docs/ChangeLog.md: la version EN DESARROLLO, donde se juntan las entradas
         hasta el proximo release. Que el changelog vaya adelante es el estado normal.
-    El bump sube CMakeLists.txt a la version del changelog. Despues se arma el instalador
+    El bump sube CMakeLists.txt a la version del changelog. Despues del push ofrece recompilar la build
+    de desarrollo (compilar.bat --no-run): el numero nuevo entra al binario recien al compilar, y sin eso
+    la app de desarrollo avisa que no esta en la ultima version. Despues se arma el instalador
     (instalador.bat --no-run), se revisa, y recien ahi se publica con publicar.ps1.
 
     Misma logica que el bump de Mighty Tools. Sin Python a proposito: el repo no tiene runtime propio.
@@ -19,7 +21,12 @@
 .PARAMETER Commit
     Commitea y pushea el bump sin preguntar.
 .PARAMETER NoCommit
-    Deja el bump sin commitear y no pregunta (tampoco ofrece armar el instalador).
+    Deja el bump sin commitear y no pregunta (tampoco ofrece recompilar ni armar el instalador).
+.PARAMETER Rebuild
+    Despues del push recompila la build de desarrollo (compilar.bat --no-run) sin preguntar. Si la
+    compilacion falla, no se sigue al instalador.
+.PARAMETER NoRebuild
+    No recompila ni pregunta.
 .PARAMETER Installer
     Despues del push corre instalador.bat --no-run sin preguntar.
 .PARAMETER NoInstaller
@@ -29,6 +36,8 @@ param(
     [switch]$Check,
     [switch]$Commit,
     [switch]$NoCommit,
+    [switch]$Rebuild,
+    [switch]$NoRebuild,
     [switch]$Installer,
     [switch]$NoInstaller
 )
@@ -46,11 +55,13 @@ $whatsNewPattern = '(?m)^##\s+v([0-9]+\.[0-9]+)\s*$'
 $cmakePattern = 'project\(\s*LGA_GateBouncer\s+VERSION\s+([0-9]+\.[0-9]+)'
 
 $commitMode = if ($NoCommit) { 'no' } elseif ($Commit) { 'yes' } else { 'ask' }
+$rebuildMode = if ($NoRebuild) { 'no' } elseif ($Rebuild) { 'yes' } else { 'ask' }
 $installerMode = if ($NoInstaller) { 'no' } elseif ($Installer) { 'yes' } else { 'ask' }
 
+# Minor rellenado a la derecha a tres cifras, como LgaVersionCompare (1.02 vale 1.020): nunca enteros crudos.
 function Get-Key([string]$version) {
     $parts = $version.Split('.')
-    return [int]$parts[0] * 1000 + [int]$parts[1]
+    return [int]$parts[0] * 1000 + [int]$parts[1].PadRight(3, '0')
 }
 
 # Pregunta Y/N con una sola tecla, como `choice /C YN`. Sin consola interactiva contesta que no.
@@ -197,6 +208,26 @@ try {
     }
     else {
         Write-Host '[bump_version] No hay cambios de version para commitear.'
+    }
+
+    # ---- Recompilar la build de desarrollo (build\): el numero sale de CMakeLists.txt y entra al binario
+    # recien al compilar; sin esto la app de desarrollo sigue con el numero viejo y avisa que no esta en la
+    # ultima version. compilar.bat nunca abre la app; --no-run igual, por contrato. Hereda esta consola.
+    # Si falla, no se arma el instalador. (instalador.bat vuelve a compilar ese mismo arbol: despues de
+    # esto es incremental y no recompila nada.)
+    if ($rebuildMode -ne 'no') {
+        if ($rebuildMode -eq 'yes' -or (Ask 'Recompilar la build de desarrollo (compilar.bat --no-run)')) {
+            Write-Host '[bump_version] Compilando la build de desarrollo...'
+            & (Join-Path $root 'compilar.bat') --no-run
+            $code = $LASTEXITCODE
+            if ($code -ne 0) {
+                Write-Host "[bump_version] ERROR: la compilacion de la build de desarrollo termino con codigo ${code}: no se sigue al instalador."
+                exit 1
+            }
+        }
+        else {
+            Write-Host '[bump_version] Recompilacion omitida. Para hacerla despues: compilar.bat --no-run'
+        }
     }
 
     # ---- Instalador: instalador.bat --no-run lo arma sin publicar ni ejecutar nada. Publicar es aparte
