@@ -21,18 +21,17 @@ fi
 # LGA_FileManagerS3 a su lado.
 MAIN_DIR=$(cd "$(git -C "$DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd)
 PY=""
-for c in "$DIR/python_runtime/windows/python.exe" \
-         "$DIR/python_runtime/macos/python3/python3" \
-         "$DIR/../LGA_FileManagerS3/python_runtime/windows/python.exe" \
-         "$DIR/../LGA_FileManagerS3/python_runtime/macos/python3/python3" \
-         "$MAIN_DIR/python_runtime/windows/python.exe" \
-         "$MAIN_DIR/python_runtime/macos/python3/python3" \
-         "$MAIN_DIR/../LGA_FileManagerS3/python_runtime/windows/python.exe" \
-         "$MAIN_DIR/../LGA_FileManagerS3/python_runtime/macos/python3/python3"; do
+# Los runtimes de Mac de las apps tienen tres formas (FileManagerS3, PlateWorker, MediaTools).
+for base in "$DIR" "$DIR/../LGA_FileManagerS3" "$MAIN_DIR" "$MAIN_DIR/../LGA_FileManagerS3"; do
+  for c in "$base/python_runtime/windows/python.exe" \
+           "$base/python_runtime/macos/python3/python3" \
+           "$base/python_runtime/macos/python3/bin/python3" \
+           "$base/python_runtime/macos/bin/python3"; do
     # `-f` ademas de `-x`: el python3 de macOS es un symlink que en un clon nuevo queda colgado, y
     # en un directorio `-x` da true.
     [ -f "$c" ] && [ -x "$c" ] || continue
-    if "$c" -c "pass" >/dev/null 2>&1; then PY="$c"; break; fi
+    if "$c" -c "pass" >/dev/null 2>&1; then PY="$c"; break 2; fi
+  done
 done
 # Nunca `py`, `python` ni `python3` del PATH. Solo en macOS, como ultimo recurso, el de Apple con
 # ruta completa (el codigo del bump es compatible con su Python 3.9).

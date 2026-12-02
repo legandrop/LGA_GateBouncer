@@ -83,9 +83,11 @@ def next_version(version: str) -> str:
 
 
 def is_major_step(current: str, target: str) -> bool:
-    """Pasar a la mayor siguiente (0.95 -> 1.00) no es un salto que haya que confirmar."""
+    """Pasar a la mayor siguiente desde el final de la serie (0.95 -> 1.00) no es un salto que haya que
+    confirmar. Desde antes de la .90 (0.56 -> 1.00, un `v1.00:` escrito por error) si se pregunta."""
     t_major, t_minor = key(target)
-    return t_minor == 0 and t_major == key(current)[0] + 1
+    c_major, c_minor = key(current)
+    return t_minor == 0 and t_major == c_major + 1 and c_minor >= 900
 
 
 # ---- Archivos --------------------------------------------------------------------------------------
@@ -281,7 +283,10 @@ def python_candidates() -> list:
     out = [Path(sys.executable)]
     for base in roots:
         out.append(base / "python_runtime" / "windows" / "python.exe")
+        # Los runtimes de Mac de las apps tienen tres formas (FileManagerS3, PlateWorker, MediaTools).
+        out.append(base / "python_runtime" / "macos" / "python3" / "python3")
         out.append(base / "python_runtime" / "macos" / "python3" / "bin" / "python3")
+        out.append(base / "python_runtime" / "macos" / "bin" / "python3")
     return out
 
 
@@ -331,7 +336,13 @@ def read_key() -> str:
     if sys.platform == "win32":
         import msvcrt  # type: ignore[import-not-found]
 
-        return msvcrt.getwch()
+        k = msvcrt.getwch()
+        # Las teclas especiales (flechas, Supr, F1...) llegan en dos partes: '\x00' o '\xe0' y un
+        # codigo. Sin descartar el codigo, Supr ('\xe0' + 'S') contestaba que si.
+        if k in ("\x00", "\xe0"):
+            msvcrt.getwch()
+            return ""
+        return k
     import termios
     import tty
 
@@ -633,8 +644,9 @@ def main(argv=None) -> int:
         return 0
     if not commit_and_push(app, target, args.commit_mode):
         return 0
+    commit = git("rev-parse", "--short", "HEAD").stdout.strip()
     for line in app.next_steps:
-        say(line.replace("{version}", target))
+        say(line.replace("{version}", target).replace("{commit}", commit))
     # La build de desarrollo, despues del push y antes del paso final: si no compila, no se sigue.
     if not rebuild_dev(app, args.rebuild_mode):
         return 1
