@@ -282,7 +282,11 @@ def python_candidates() -> list:
         roots += [main, main.parent / "LGA_FileManagerS3"]
     out = [Path(sys.executable)]
     for base in roots:
-        out.append(base / "python_runtime" / "windows" / "python.exe")
+        # Solo los de ESTA plataforma: el checkout de Windows trae los runtimes de Mac como archivos
+        # sueltos (enlaces simbolicos guardados como texto), y lanzarlos da WinError 193.
+        if sys.platform == "win32":
+            out.append(base / "python_runtime" / "windows" / "python.exe")
+            continue
         # Los runtimes de Mac de las apps tienen tres formas (FileManagerS3, PlateWorker, MediaTools).
         out.append(base / "python_runtime" / "macos" / "python3" / "python3")
         out.append(base / "python_runtime" / "macos" / "python3" / "bin" / "python3")
@@ -298,7 +302,12 @@ def python_with(module) -> str:
         if not candidate.is_file() or str(candidate) in tried:
             continue
         tried.append(str(candidate))
-        if subprocess.run([str(candidate), "-c", f"import {module}"], capture_output=True).returncode == 0:
+        try:
+            probe = subprocess.run([str(candidate), "-c", f"import {module}"], capture_output=True)
+        except OSError:
+            # Un archivo que no se puede ejecutar (otra plataforma, sin permiso) no es candidato.
+            continue
+        if probe.returncode == 0:
             return str(candidate)
     raise BumpError(f"ningun Python embebido tiene {module}. Probados: {', '.join(tried)}")
 
